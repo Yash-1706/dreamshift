@@ -540,13 +540,13 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   // zero values) hides a zero and `0;` a negative number.
   let pick = v < 0 && sec.length > 1 ? sec[1] : v === 0 && sec.length > 2 ? sec[2] : sec[0]!;
   let negativeSection: string | undefined = sec[1];
+  let matched = false; // the section was picked by its own condition
   const firstMatches = numberFormatCondition(sec[0]!, v);
   const secondMatches = numberFormatCondition(sec[1] ?? '', v);
   if (firstMatches !== undefined || secondMatches !== undefined) {
     // Excel tests conditions in order. The remaining numeric section handles values outside the conditions.
     const numericCount = sec.length;
     let index: number;
-    let matched = false;
     if (firstMatches) {
       index = 0;
       matched = true;
@@ -658,8 +658,8 @@ export function formatNumber(v: number, code: string | undefined, date1904 = fal
   const cur = /\[\$([^\]-]+)/.exec(pick)?.[1] ?? /["]?([€$£¥₹])["]?/.exec(pick.replace(BRACKETS, ''))?.[1];
   // Text around the number stays: `0.0,"K"` is 1.2K, `0 "items"` 3 items, `"USD "#,##0` USD 1,234.
   if (pct) s += '%';
-  // A number that rounds to zero has no minus of its own: -30 is 0.0K with `0.0,"K"`.
-  const zero = !/[1-9]/.test(s);
+  // In a section picked by its condition a number that rounds to zero has no minus: -30 is 0.0K with `[<999950]0.0,"K"`.
+  const zero = matched && !/[1-9]/.test(s);
   const [before, after, lead] = textAround(pick, cur);
   s = before + s + after;
   // The sign goes where the format puts it: "+$#,##0" is +$1,234.

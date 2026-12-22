@@ -461,6 +461,7 @@ test('Excel conditional number formats keep the minus sign unless only negative 
   assert.equal(formatNumber(-5, '[<=0]0;0'), '-5');
   assert.equal(formatNumber(-5, '[<>0]0;"none"'), '-5');
   assert.equal(formatNumber(-5, '[<0]0;0'), '5', 'as Excel: the section is for negative numbers alone');
+  assert.equal(formatNumber(-0.004, '0.00'), '-0.00', 'a format without conditions is as before');
 });
 
 test('xlsx: custom text formats label stored strings and cached formula results', () => {
