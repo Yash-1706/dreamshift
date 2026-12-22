@@ -41,6 +41,15 @@ test('stripQuoted: a quote line that Gmail wrapped onto two lines goes with the 
   assert.equal(s.stripQuoted('On Monday I emailed jane@example.com\n> wrote:\nPlease keep this.'), 'On Monday I emailed jane@example.com\nPlease keep this.')
 })
 
+test('stripQuoted: a forwarded mail stays, a forward inside a quoted mail goes', () => {
+  const old = 'From: Billing <billing@example.org>\nDate: Mon, Dec 14, 2026 at 10:15 AM\nSubject: Invoice\nTo: Jane <jane@example.com>\n\nPlease pay 1,200 EUR.\n\n> Earlier question'
+  for (const head of ['---------- Forwarded message ---------', '---------- Weitergeleitete Nachricht ---------', 'Begin forwarded message:', 'Anfang der weitergeleiteten Nachricht:']) {
+    const mail = `Can you pay this?\n\n${head}\n${old}`
+    assert.equal(s.stripQuoted(mail), mail)
+    assert.equal(s.stripQuoted(`Done.\n\nOn Mon, 14 Dec 2026 at 11:00, Jane <jane@example.com> wrote:\n> ${mail.replaceAll('\n', '\n> ')}`), 'Done.')
+  }
+})
+
 test('stripQuoted: a quote header in another language goes by its shape, the person\'s own words stay (#3060)', () => {
   for (const head of [
     'Le lun. 14 déc. 2026 à 10:15, Jane Weber <jane.weber@example.com> a\nécrit :',

@@ -335,13 +335,17 @@ export function bodyOf(payload) {
 
 const QUOTE_HEAD = /^\s*(On .{4,200} wrote:|Am .{4,200} schrieb .{1,200}:)\s*$/
 
+const FORWARD_HEAD = /^\s*(-{2,}\s*(Forwarded message|Weitergeleitete Nachricht)\s*-{2,}|Begin forwarded message:|Anfang der weitergeleiteten Nachricht:)\s*$/i
+
 /** Cuts the quoted earlier mail off a reply ("On … wrote:", "Am … schrieb …:", the same header in other languages by its
- * shape, "> " lines, Outlook's "From:" block in any language by its shape). */
+ * shape, "> " lines, Outlook's "From:" block in any language by its shape). A forwarded mail stays, with everything
+ * below the line that names it. Outlook's forward has no such line and looks like its reply: that one still goes. */
 export function stripQuoted(text) {
   const lines = String(text).split('\n')
   const out = []
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i]
+    if (FORWARD_HEAD.test(l)) return [...out, ...lines.slice(i)].join('\n').trim()
     if (QUOTE_HEAD.test(l)) break
     // Gmail wraps its plain text at about 76 characters, so a long "On … Jane Weber <jane@…>" ends on the next line
     // ("wrote:"). Only with an address in it: "On second thought," then "I wrote:" is the person's own text. And not
