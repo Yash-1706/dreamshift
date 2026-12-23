@@ -9,6 +9,7 @@ import { until } from './testuntil.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-loopcache-'));
 process.env.TASKDESK_DATA = path.join(dir, 'data');
+process.env.TASKDESK_SECRETS_DIR = path.join(dir, 'secrets');
 process.env.HOME = dir;
 process.env.TASKDESK_MOBILE = '0';
 process.env.TASKDESK_OWN_LOOP = '1';
