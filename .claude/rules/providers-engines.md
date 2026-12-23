@@ -23,6 +23,7 @@ paths:
   - "server/loophooks.test.ts"
   - "server/agentloop.test.ts"
   - "server/agentloop-stream.test.ts"
+  - "server/loopcache.test.ts"
   - "server/unsentloop.test.ts"
   - "server/loopunread.test.ts"
   - "web/vendors.ts"
@@ -59,6 +60,8 @@ On shared servers each ready non-Claude provider account has an immutable source
 To resolve an account without starting a task, call POST /api/providers/:id/select-account with an optional account ID in pin. The service uses this member’s saved /account-order, then eligible owned and shared accounts. It checks grants again after the live provider and limit check. It returns account metadata or null.
 
 The loop treats a clean SSE EOF without either a finish reason or `[DONE]` as an interrupted response (#3855): `complete` retries it before any partial output or tool call is saved or executed. `server/agentloop-stream.test.ts` shows the retry.
+
+Claude on OpenRouter caches a prompt only when the request asks for it (#7300): a loop turn's calls send `cache_control` and `session_id` (`cacheBody` in `server/loopturn.ts`, `turnBody` in `server/agentloop.ts`), summaries and one-shot questions do not, since no later call reads their cache. Test: `server/loopcache.test.ts`.
 
 The loop's Write requires a string for `content` and Edit requires strings for `old_string` and `new_string` and a boolean for `replace_all` when present. An explicit empty string can clear a file or delete a match. Missing or mistyped values return a tool error before any write.
 

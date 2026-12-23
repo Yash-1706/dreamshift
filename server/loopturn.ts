@@ -108,6 +108,12 @@ export function loopIntro(cwd: string, person: string, tz?: string | null, now =
   return `You are an autonomous agent that works for ${person} in Dreamshift, on this computer, in the folder ${cwd}. Work with the tools until the work is done: read before you change, change only what the work needs, check your work (run the tests or the command), then say in a few sentences what you did. Today is ${today}.\n`;
 }
 
+/** Claude on OpenRouter caches a prompt only when the request asks for it (#7300); the session id keeps a chat on the
+ *  provider that holds its cache. */
+export function cacheBody(kind: string, model: string, sessionId: string): Record<string, unknown> | undefined {
+  return kind === 'openrouter' && /^~?anthropic\//.test(model) ? { cache_control: { type: 'ephemeral' }, session_id: sessionId } : undefined;
+}
+
 export const LOOP_NOTE = `
 ## In this session (Dreamshift agent loop)
 Your own tools: Bash (a shell command in the chat's folder; each call is a new shell), Read, Write, Edit (exact text replacement; Read first), Glob, Grep, and TodoWrite (update the live step list next to the chat). The Dreamshift tools above are functions named mcp__taskdesk__<tool> (mcp__taskdesk__ask_user, mcp__taskdesk__report_done, …). The task's connectors are functions named mcp__<connector>__<tool>; when a connector's tools are not in your list, mcp__connectors__call_tool reaches them (\`server\`, \`tool\`, \`arguments\`; without \`tool\` it lists them). Skills, subagents and web search do not exist here: skip what you do not have and say so in your summary.

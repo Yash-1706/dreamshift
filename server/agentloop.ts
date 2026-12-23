@@ -36,7 +36,7 @@ export type ExternalTool = { name: string; description: string; parameters: Reco
 export type ToolResult = { text: string; isError?: boolean; exitCode?: number };
 
 /** One model call's usage (OpenAI fields, normalized). */
-export type LoopUsage = { id: string; model: string; prompt: number; completion: number; cached: number; cost?: number };
+export type LoopUsage = { id: string; model: string; prompt: number; completion: number; cached: number; /** of prompt: written to the cache (priced higher) */ written?: number; cost?: number };
 
 export type LoopHooks = {
   /** Text the model wrote before its tool calls or as its answer (one chat message per step). */
@@ -76,6 +76,8 @@ export type LoopOptions = LoopHooks & {
   maxTokens?: number;
   /** More fields of every request body (OpenRouter: `usage: {include: true}` for the cost). */
   extraBody?: Record<string, unknown>;
+  /** More fields of a turn's own calls, not of a summary (the prompt cache: no later call would read a summary's). */
+  turnBody?: Record<string, unknown>;
   /** Ollama: calls go to its native chat API (`/api/chat`) with this context size (`options.num_ctx`). Its OpenAI and
    *  Anthropic endpoints ignore num_ctx, so a model there runs with the server's default (4k in many installs) and
    *  Ollama cuts a longer prompt without a word (#5783). */
@@ -175,7 +177,7 @@ export function repair(messages: Msg[]): Msg[] {
 // ---- the model call ----
 
 type Delta = { content?: string | null; reasoning_details?: unknown[]; /** plain reasoning text (DeepSeek, Ollama, LM Studio, vLLM): shown, never sent back */ reasoning?: string | null; reasoning_content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] };
-type Chunk = { id?: string; model?: string; choices?: { delta?: Delta; message?: Delta; finish_reason?: string | null }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number }; cost?: number }; error?: string | { message?: string; code?: number | string } };
+type Chunk = { id?: string; model?: string; choices?: { delta?: Delta; message?: Delta; finish_reason?: string | null }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number }; cost?: number }; error?: string | { message?: string; code?: number | string } };
 
 type Answer = { content: string; toolCalls: ToolCall[]; usage: LoopUsage | null; finish: string | null; reasoningDetails: unknown[]; /** plain reasoning text, for the chat's thinking step */ reasoning: string };
 
@@ -461,7 +463,8 @@ async function readStream(res: Response, model: string): Promise<Answer> {
     }
     if (c.usage) {
       const cached = c.usage.prompt_tokens_details?.cached_tokens ?? 0;
-      ans.usage = { id, model: usedModel, prompt: c.usage.prompt_tokens ?? 0, completion: c.usage.completion_tokens ?? 0, cached, ...(typeof c.usage.cost === 'number' ? { cost: c.usage.cost } : {}) };
+      const written = c.usage.prompt_tokens_details?.cache_write_tokens ?? 0;
+      ans.usage = { id, model: usedModel, prompt: c.usage.prompt_tokens ?? 0, completion: c.usage.completion_tokens ?? 0, cached, ...(written ? { written } : {}), ...(typeof c.usage.cost === 'number' ? { cost: c.usage.cost } : {}) };
     }
   };
   const type = res.headers.get('content-type') ?? '';
@@ -879,7 +882,7 @@ export async function runLoop(o: LoopOptions, message: string, sessionId: string
         save();
       }
     }
-    const ans = await complete(o, [{ role: 'system', content: o.system }, ...s.messages], tools);
+    const ans = await complete({ ...o, extraBody: { ...o.extraBody, ...o.turnBody } }, [{ role: 'system', content: o.system }, ...s.messages], tools);
     o.onAnswer?.();
     if (ans.usage) {
       o.onUsage?.(uniqueUsage(ans.usage, `${s.id}:${turn}:${step}`));

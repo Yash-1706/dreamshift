@@ -44,6 +44,10 @@ and its caps, so the UI hides what the engine cannot do.
   connection that drops while the answer streams) and 5xx are tried 3 times; an error the API sends inside the stream is
   not. An SSE stream that ends without a `finish_reason` or `[DONE]` is also retried as an interrupted response.
   Its partial text, usage and tool calls never reach the turn or the saved session.
+- Claude on OpenRouter caches a prompt only when asked (#7300): each call of a turn sends `cache_control` and the session
+  id as `session_id`, which keeps the chat on the provider that holds the cache (`cacheBody`, `turnBody`). The next call
+  within 5 minutes reads the unchanged start at a tenth of the input price or less; writing it costs a quarter more, so
+  summaries and one-shot questions do not ask. A change in the system prompt or the tools starts a new cache.
 - Ollama is the exception (#5783): its OpenAI and Anthropic endpoints ignore `num_ctx`, so a model there runs with the
   server's default (4096 in many installs) and Ollama cuts Dreamshift's prompt (about 25k tokens) without a word. The loop
   calls Ollama's native `POST /api/chat` instead (`ollamaContext`: `options.num_ctx` = the window below, `num_predict` =
@@ -149,7 +153,7 @@ a cut file says so and names the file to read for the rest.
 
 ## Usage
 
-Every call is one `observeUsage` row (model, input without cached, cached reads, output; its id the API's id plus the
+Every call is one `observeUsage` row (model, input without cached, cache reads and writes, output; its id the API's id plus the
 session and the step, since Ollama repeats ids) with the provider kind, so
 OpenRouter counts as paid per use. OpenRouter's own cost (`usage.include`) also adds to `Task.costUsd`.
 

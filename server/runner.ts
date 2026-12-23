@@ -109,7 +109,7 @@ import { CRASH_RETRIES, ENGINE_MISSING, LIMIT_ERROR, LIMIT_TEXT, SESSION_LOST, T
 import { LoopHttpError, apiMessage, askOnce, holdsMessage, lineCount, runLoop, takeBackMessage, type ExternalTool, type LoopOptions, type LoopUsage } from './agentloop.ts';
 import { recordRawEvent } from './engines/rawrecord.ts';
 import { claudeCodeContextProblem } from './ollamacontext.ts';
-import { loopHttpText, loopFunctionName, loopEndpoint, loopInstructions, loopWindow, LOOP_NOTE, loopIntro } from './loopturn.ts';
+import { loopHttpText, loopFunctionName, loopEndpoint, loopInstructions, loopWindow, LOOP_NOTE, loopIntro, cacheBody } from './loopturn.ts';
 import { levelHooks, loopGuard } from './loophooks.ts';
 import { codexHooks } from './codexhooks.ts';
 import { kitDir } from './kitcmd.ts';
@@ -4461,7 +4461,7 @@ async function loopTaskWindow(task: Task, provider: Provider, target: { model: s
 
 function loopUsage(task: Task, kind: 'task' | 'workflow' | 'orchestrator' | 'taskdesk', provider: Provider) {
   return (u: LoopUsage) => {
-    observeUsage({ task: task.id, person: task.owner, kind, provider: provider.kind }, { type: 'assistant', message: { id: u.id || randomUUID(), model: u.model, usage: { input_tokens: Math.max(0, u.prompt - u.cached), output_tokens: u.completion, cache_read_input_tokens: u.cached } } });
+    observeUsage({ task: task.id, person: task.owner, kind, provider: provider.kind }, { type: 'assistant', message: { id: u.id || randomUUID(), model: u.model, usage: { input_tokens: Math.max(0, u.prompt - u.cached - (u.written ?? 0)), output_tokens: u.completion, cache_read_input_tokens: u.cached, cache_creation_input_tokens: u.written ?? 0 } } });
     if (typeof u.cost === 'number' && u.cost > 0) {
       const t = getTask(task.id);
       if (t) updateTask(task.id, { costUsd: t.costUsd + u.cost });
@@ -4499,6 +4499,7 @@ async function runLoopTurn(task: Task, run: Run, provider: Provider, message: st
     const sessionFile = path.join(DATA_DIR, 'loop', `${sessionId}.json`);
     const opts: LoopOptions = {
       ...target,
+      turnBody: cacheBody(provider.kind, target.model, sessionId),
       system,
       sessionFile,
       cwd: task.cwd,
