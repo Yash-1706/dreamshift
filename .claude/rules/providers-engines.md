@@ -23,6 +23,7 @@ paths:
   - "server/loophooks.test.ts"
   - "server/agentloop.test.ts"
   - "server/agentloop-stream.test.ts"
+  - "server/loopcache.test.ts"
   - "server/unsentloop.test.ts"
   - "server/loopunread.test.ts"
   - "server/toolresult.ts"
