@@ -281,6 +281,13 @@ test('Dreamshift (and Taskdesk, its former name) is always in the dictionary but
   assert.equal(finishText('open task desk please', prefsOf({ removeFillers: false }), 'en'), 'open Taskdesk please');
 });
 
+test('a sentence that starts like a line Whisper makes up on silence is kept, the made-up line is not', async () => {
+  const { prefsOf } = await import('./prefs.ts');
+  const { finishText } = await import('../dictate.ts');
+  for (const said of ['Untertitel in allen Videos einschalten.', 'Untertitel im ZDF einschalten, dann die Rechnung schicken.', 'Thanks for watching the kids yesterday.']) assert.equal(finishText(said, prefsOf({}), 'auto'), said);
+  for (const noise of ['Untertitel der Amara.org-Community', 'Untertitelung des ZDF, 2020', 'Thanks for watching!', 'Thanks for watching, see you in the next video.']) assert.equal(finishText(noise, prefsOf({}), 'auto'), '');
+});
+
 // Where the env is not the person's own key store (a single-person server keeps its keys there).
 test('a custom speech address never gets the server key', { skip: process.env.TASKDESK_MODE === 'server' }, async () => {
   const { cloudKey } = await import('./cloud.ts');

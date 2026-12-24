@@ -425,8 +425,9 @@ export function stopDictation() {
   llmProc?.kill();
 }
 
-// Whisper says these on silence or noise. Drop them when they are the whole result.
-const HALLUCINATIONS = /^(\[[^\]]*\]|\([^)]*\)|untertitel.*|vielen dank\.?|danke\.?|thank you\.?|thanks for watching.*|bye\.?|tschüss\.?|you|\.+|…)$/i;
+// Whisper says these on silence or noise. Drop them when they are the whole result. The two longer ones must also end
+// like one ("Untertitel im Auftrag des ZDF, 2020"): "Untertitel bitte einschalten" is a person's sentence.
+const HALLUCINATIONS = /^(\[[^\]]*\]|\([^)]*\)|untertitel(?:ung)?\b.*\b(?:amara\.org-community|geiges|funk|zdf|ard|br|swr|wdr|ndr|mdr|orf|srf)(?:,? \d{4})?\.?|vielen dank\.?|danke\.?|thank you\.?|thanks for watching(?: this video)?(?:(?:[,.!]| and\b).*\b(?:watching|subscribe|channel|bye|later|next (?:video|time|one)))?[.!…]*|bye\.?|tschüss\.?|you|\.+|…)$/i;
 
 /** Transcribes a WAV with the person's engine (Settings › Voice). `language` is "auto" or a code; "auto" takes the
  *  person's own language setting. `voice`: a voice message (Automatic then takes the most accurate cloud engine). */
