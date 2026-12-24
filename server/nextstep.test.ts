@@ -48,6 +48,17 @@ test('several "new" next steps at once: each starts a task, this task stays open
   assert.notEqual(store.getTask(t.id)?.status, 'archived');
 });
 
+test('a "new" next step of a chat on Automatic is on Automatic too, in the same mode', async () => {
+  const steps = [{ label: 'One', kind: 'new' as const, prompt: 'Do one.' }, { label: 'Two', kind: 'new' as const, prompt: 'Do two.' }];
+  for (const pick of [{ index: 0 }, { indices: [0, 1] }]) {
+    const t = await doneTask(steps);
+    store.updateTask(t.id, { route: { pick: 'sonnet', mode: 'quality' } });
+    const { newTaskId, newTaskIds = [newTaskId!] } = (await callApi(LOCAL_CTX, 'POST', `/api/tasks/${t.id}/next`, pick)).body as { newTaskId?: string; newTaskIds?: string[] };
+    // The mode, and a pick of its own: Quality never picks the fast model.
+    for (const id of newTaskIds) assert.ok(store.getTask(id)?.route?.mode === 'quality' && store.getTask(id)?.route?.pick !== 'sonnet');
+  }
+});
+
 test('alternatives (one_of): the card says so, and only one of its steps can start', async () => {
   const t = await doneTask([{ label: 'Fix it (option A)', kind: 'here' }, { label: 'Fix it (option B)', kind: 'here' }], { one_of: true });
   const done = store.getEvents(t.id).findLast((e) => e.kind === 'done');
