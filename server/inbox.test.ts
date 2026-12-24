@@ -123,6 +123,14 @@ test('a draft the person edited stays; Send on a channel without sending in code
   assert.ok(!/[\uD800-\uDBFF]/.test(sentLong.text));
 });
 
+test('a mail with only a subject is a message: it has its own time, and the conversation is not taken as answered', () => {
+  const s = inbox.addSource(null, { channel: 'email', account: 'subject-only@x.y' }).source;
+  const messages = [{ id: 'm1', from: 'Me', fromMe: true, at: 1.8e12, text: 'Did it arrive?' }, { id: 'm2', from: 'Jane', at: 1.8e12 + 60_000, text: '' }];
+  const t = inbox.upsertThread(null, { source: s.id, ext: 'only', subject: 'Please call me back', messages });
+  assert.equal(t.lastAt, 1.8e12 + 60_000);
+  assert.equal(inbox.isAnswered(t), false);
+});
+
 test('a message cut at 20,000 keeps a whole emoji', async () => {
   const src = (await api('POST', '/api/inbox/sources', { channel: 'email', account: 'long@example.com' })).body.source;
   const text = `${'m'.repeat(19_999)}📅tail`;

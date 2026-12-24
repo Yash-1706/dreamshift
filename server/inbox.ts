@@ -323,7 +323,8 @@ function cleanMessage(m: Record<string, unknown>, i: number): InboxMessage | nul
   // clip, not slice: a limit inside an emoji drops one character, never half a surrogate pair.
   const text = typeof m.text === 'string' ? clip(m.text, 20000) : '';
   const at = num(m.at) ?? Date.now();
-  if (!text.trim() && !Array.isArray(m.files)) return null;
+  // A mail can be its subject alone, or one picture: with the channel's own id it is a message all the same.
+  if (!text.trim() && !Array.isArray(m.files) && !str(m.id)) return null;
   return {
     id: str(m.id, 200) ?? `m${at}-${i}`,
     from: line(m.from, 200) ?? 'Unknown',
