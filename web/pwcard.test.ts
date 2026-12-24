@@ -11,3 +11,7 @@ test("a card is never saved half: fields without a number, or a hidden expiry le
   assert.equal(cardProblem({ number: "4111111111111111", exp: "12/29" }, true), null);
   assert.equal(cardProblem({ number: "4111111111111111", exp: "1 / 2029" }, true), null);
 });
+
+test("a typed expiry that would not be saved is asked for again", () => {
+  for (const exp of ["1229", "12-29", "13/29"]) assert.equal(cardProblem({ number: "4111111111111111", exp }, false), "expiry", exp);
+});
