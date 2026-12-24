@@ -2454,6 +2454,9 @@ async function runTurn(task0: Task, text: string, mode: Mode, by: UserBy, askId?
     task = { ...task, sessionId: null };
   }
 
+  // The own loop's new session failed before the model read anything: nothing is saved under its id, so a new one starts
+  // and hears the conversation.
+  if (!fresh && loopSessionMissing(task.sessionId)) task = { ...task, sessionId: null };
   if (!fresh && !task.sessionId && !task.incognito && !isChat(task) && message === messageBefore) {
     // A new session on a task with a conversation before this turn (its first turn never ran, a provider switch came
     // first, the session was lost): the agent hears it, else it only reads "Continue where you stopped".
@@ -8504,12 +8507,15 @@ function settleCut(t: Task) {
   updateTask(t.id, { status: 'input', pending: openAsks(t.id).length ? 'ask' : 'reply', judgingStop: null });
 }
 
+/** A session id of Dreamshift's own loop without its file: no model read anything in it. */
+const loopSessionMissing = (id: string | null | undefined) => !!id?.startsWith('loop-') && !fs.existsSync(path.join(DATA_DIR, 'loop', `${id}.json`));
+
 /** The person's message a turn on Dreamshift's own loop never sent to the model: the turn names its session first
  *  (runLoopTurn), then waits for the tools and the model's window (loopWindow: OpenRouter's model list, Ollama's
  *  /api/show) before the session file is written. A restart in between leaves a session id without a file, so the
  *  agent has not read the message; "continue" would reach it without the task. Null in every other case. */
 export function unsentLoopMessage(t: Pick<Task, 'id' | 'sessionId' | 'incognito'>): Extract<ChatEvent, { kind: 'user' }> | null {
-  if (t.incognito || !t.sessionId?.startsWith('loop-') || fs.existsSync(path.join(DATA_DIR, 'loop', `${t.sessionId}.json`))) return null;
+  if (t.incognito || !loopSessionMissing(t.sessionId)) return null;
   const last = getEvents(t.id).findLast((e) => e.kind === 'user' || e.kind === 'assistant' || e.kind === 'ask' || e.kind === 'done' || e.kind === 'tool');
   return last?.kind === 'user' && last.by === 'person' && !last.explain ? last : null;
 }

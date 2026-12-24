@@ -52,7 +52,7 @@ await new Promise<void>((r) => model.listen(0, '127.0.0.1', r));
 
 const store = await import('./store.ts');
 const providers = await import('./providers.ts');
-const { cancelQueued, isRunning, send, stop } = await import('./runner.ts');
+const { cancelQueued, isRunning, rewind, send, stop } = await import('./runner.ts');
 // LM Studio: an OpenAI-compatible local server (Ollama runs on its own native API, ollamaloop.test.ts).
 const p = providers.addProvider({ kind: 'lmstudio', name: 'Loop', baseUrl: `http://127.0.0.1:${(model.address() as AddressInfo).port}`, models: ['mock'] });
 
@@ -148,4 +148,23 @@ test('refused again at the reset its provider named, a chat waits longer instead
   status = 200;
   await c.tell('go on');
   assert.equal(now().wakeups?.tries?.limit, undefined, 'a turn that works starts the count again');
+});
+
+test('a new session whose first call failed hears the conversation so far with the next message', async () => {
+  const { id } = store.createTask({ prompt: 'the launch is on Friday', cwd: dir, model: 'mock', provider: p.id });
+  const tell = async (text: string) => {
+    await send(id, text, 'wait', 'person');
+    await until('the turn ends', () => !isRunning(id) && store.getTask(id)?.status === 'input');
+  };
+  status = 200;
+  await tell('the launch is on Friday');
+  await tell('something else');
+  // After a rewind the next turn starts a new session.
+  await rewind(id, store.getEvents(id).find((e) => e.kind === 'user' && e.text === 'something else')!.id, { code: false, conversation: true });
+  status = 400;
+  await tell('write the invitation');
+  status = 200;
+  read = '';
+  await tell('try again');
+  assert.match(read, /the launch is on Friday/);
 });
