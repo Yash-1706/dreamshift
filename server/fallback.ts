@@ -197,7 +197,8 @@ export async function firstLive(ids: string[], check: (id: string) => Promise<bo
  *  "1.5s" (OpenAI-compatible APIs) → ms from now. `ms` is read before `m`: "820ms" is not 820 minutes. Codex with a
  *  ChatGPT sign-in says a clock time in its own zone `tz`: "try again at 3:04 PM" (today) or "try again at Dec 22nd,
  *  2026 1:57 AM". It leaves out the seconds, so the limit is surely over only when that minute has ended; one that has
- *  ended already is null. */
+ *  ended already is null. OpenRouter's daily limit for free models names no time: it ends at 00:00 UTC, read as 00:01
+ *  for a clock that runs a little ahead. */
 export function resetsIn(text: string, tz?: string, now = Date.now()): number | null {
   const at = text.match(/[Tt]ry again at (?:([A-Z][a-z]{2}) (\d{1,2})(?:st|nd|rd|th), (\d{4}) )?(\d{1,2}):(\d{2}) ([AP]M)\b/);
   if (at) {
@@ -209,6 +210,7 @@ export function resetsIn(text: string, tz?: string, now = Date.now()): number | 
     const t = instantOf(wall + 60_000, now, tz);
     return t === null ? null : t - now;
   }
+  if (text.includes('free-models-per-day')) return 86_400_000 - ((now - 60_000) % 86_400_000);
   // Allow a following digit (4h55m), but don't read the first letter of an unknown unit as a duration.
   const m = text.match(/(?:resets?|try again|retry|available(?: again)?)\s+in\s+((?:\d+(?:\.\d+)?\s*(?:days?|hours?|hrs?|milliseconds?|ms|minutes?|mins?|seconds?|secs?|[dhms])(?![a-z])\s*)+)/i);
   if (!m) return null;

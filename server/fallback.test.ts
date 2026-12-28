@@ -53,6 +53,13 @@ test('resetsIn distinguishes spelled-out milliseconds from minutes', () => {
   assert.equal(resetsIn('Retry in 1 month'), null);
 });
 
+test("resetsIn: OpenRouter's daily limit for free models is over at 00:01 UTC", () => {
+  const now = Date.UTC(2026, 11, 28, 14, 30);
+  for (const words of ['free-models-per-day. Add 10 credits to unlock 1000 free model requests per day', 'free-models-per-day-high-balance. '])
+    assert.equal(now + resetsIn(`API Error: Request rejected (429) · Rate limit exceeded: ${words}`, undefined, now)!, Date.UTC(2026, 11, 29, 0, 1), words);
+  assert.equal(resetsIn('Rate limit exceeded: free-models-per-day', undefined, Date.UTC(2026, 11, 29, 0, 0, 20)), 40_000, 'refused by a clock that runs ahead');
+});
+
 test('quotaText: the short quota note counts, the agent work does not', () => {
   assert.equal(quotaText('⚠ Third-party quota reached. Please switch to Gemini models or upgrade your subscription to increase your limits. Resets in 4h55m16s.'), true);
   assert.equal(quotaText('Now the App edits.'), false);
