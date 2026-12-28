@@ -225,7 +225,7 @@ type TurnOutcome = {
    *  an ACP agent or the own loop answered). Until then an error keeps it for the next turn (settleTurn). */
   read?: boolean;
   /** The account hit its usage limit: the text Claude Code showed, and when it resets (ms), if known. */
-  limit: { text: string; resetsAt: number | null; /** a limit of one model or extra usage only: the account itself is not limited */ partial?: boolean; /** another provider's sign-in expired (not a quota): moves on like a limit */ signedOut?: boolean } | null;
+  limit: { text: string; resetsAt: number | null; /** a limit of some models or extra usage only: the account itself is not limited */ partial?: boolean; /** another provider's sign-in expired (not a quota): moves on like a limit */ signedOut?: boolean } | null;
   /** A refused limit of one model from rate_limit_event; may be a subagent's model, so it counts only when the main thread is refused. */
   modelLimit?: { resetsAt: number | null };
 };
@@ -6554,7 +6554,9 @@ async function settleTurn(taskId: string, run: Run) {
       triedFallback = true;
       if (from.kind !== 'claude') {
         const who = accountSource(from, owner);
-        providerLimits.mark(who, from.id, until);
+        // Only some models are out: other chats keep the provider, this one goes back to it after the reset.
+        if (outcome.limit.partial) updateTask(taskId, { providerRetryAt: { ...task.providerRetryAt, [from.id]: until } });
+        else providerLimits.mark(who, from.id, until);
         if (outcome.limit.signedOut) signedOutLimits.mark(who, from.id, until);
         else signedOutLimits.clear(who, from.id);
       }
